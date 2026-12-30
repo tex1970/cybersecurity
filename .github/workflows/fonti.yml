@@ -1,0 +1,43 @@
+# Legge davvero tutte le fonti delle news, una volta a settimana e quando cambia il filtro.
+# Serve a due cose: accorgersi di un feed che non risponde più e tenere aggiornati
+# i dati iniziali (data/seed) con cui parte una nuova installazione.
+# In produzione le news le aggiorna il server da solo: vedi server.mjs.
+name: Fonti news
+
+on:
+  push:
+    paths: ['news/**', '.github/workflows/fonti.yml']
+  schedule:
+    - cron: '23 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fonti-${{ github.ref }}
+
+jobs:
+  aggiorna:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - run: node news/update.mjs --out data/seed
+      - name: Salva i dati iniziali se sono cambiati
+        run: |
+          git add data/seed
+          if git diff --cached --quiet -- data/seed/news.json data/seed/kev.json; then
+            echo "Nessuna novità"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Aggiorna i dati iniziali delle news"
+          git push
