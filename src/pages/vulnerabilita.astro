@@ -1,0 +1,70 @@
+---
+import Pager from '../components/Pager.astro';
+import Base from '../layouts/Base.astro';
+import { daysToFix, getKev, getNews, getStatus } from '../lib/data';
+import { dateTime, longDate, number } from '../lib/format';
+
+const PER_PAGE = 40;
+const params = Astro.url.searchParams;
+const q = (params.get('q') ?? '').trim().slice(0, 100);
+const onlyRansomware = params.has('ransomware');
+const kev = getKev();
+const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+const found = kev.items.filter((item) => {
+  if (onlyRansomware && !item.ransomware) return false;
+  const text = `${item.cve} ${item.vendor} ${item.product} ${item.name} ${item.cwes.join(' ')}`.toLowerCase();
+  return words.every((word) => text.includes(word));
+});
+const pages = Math.max(1, Math.ceil(found.length / PER_PAGE));
+const page = Math.min(pages, Math.max(1, Number.parseInt(params.get('pagina') ?? '1', 10) || 1));
+const items = found.slice((page - 1) * PER_PAGE, page * PER_PAGE);
+// Collega ogni vulnerabilità alle analisi raccolte che la citano.
+const analyses = new Map<string, { url: string; title: string }[]>();
+for (const item of getNews()) for (const cve of item.cves) analyses.set(cve, [...(analyses.get(cve) ?? []), item]);
+const { kev: status } = getStatus();
+---
+
+<Base title="Vulnerabilità sfruttate" description="Le vulnerabilità che risultano sfruttate davvero, dal catalogo KEV di CISA, con scadenze e analisi collegate.">
+  <header class="testa">
+    <h1>Vulnerabilità sfruttate</h1>
+    <p><span>Dal catalogo KEV di CISA: solo falle per cui esistono prove di sfruttamento. La scadenza vale per le agenzie federali degli Stati Uniti, ma è un buon ordine di priorità per chiunque.</span></p>
+  </header>
+  <section class="band">
+    <form class="filtri" method="get" action="/vulnerabilita/">
+      <label>Cerca <input type="search" name="q" value={q} maxlength="100" placeholder="Produttore, prodotto, CVE o CWE" /></label>
+      <label class="spunta"><input type="checkbox" name="ransomware" value="1" checked={onlyRansomware} /> Usate in attacchi ransomware</label>
+      <button class="btn">Filtra</button>
+    </form>
+    <div>
+      <div class="titolo-riga">
+        <h2>{number(found.length)} nell’ultimo anno</h2>
+        <span class="soft small">{number(kev.total)} in tutto il catalogo{status?.lastOk && `, letto il ${dateTime(status.lastOk)}`}</span>
+      </div>
+      {items.length > 0 ? (
+        <table class="impila">
+          <thead><tr><th>Vulnerabilità</th><th>Aggiunta</th><th>Da correggere entro</th></tr></thead>
+          <tbody>
+            {items.map((item) => (
+              <tr>
+                <td>
+                  <a href={`https://nvd.nist.gov/vuln/detail/${item.cve}`} rel="noopener external"><code>{item.cve}</code></a>{' '}
+                  <strong>{item.product.startsWith(item.vendor) ? '' : `${item.vendor} `}{item.product}</strong>
+                  <span class="soft" lang="en">{item.description}</span>
+                  <ul class="segni">
+                    {item.cwes.map((cwe) => <li><a href={`https://cwe.mitre.org/data/definitions/${cwe.replace('CWE-', '')}.html`} rel="noopener external">{cwe}</a></li>)}
+                    {item.ransomware && <li class="attiva">Usata in attacchi ransomware</li>}
+                    {item.triage && <li>Richiesta la verifica di compromissione</li>}
+                    {(analyses.get(item.cve) ?? []).slice(0, 2).map((a) => <li>Analisi: <a href={a.url} rel="noopener external">{a.title}</a></li>)}
+                  </ul>
+                </td>
+                <td data-l="Aggiunta" class="num">{longDate(item.added)}</td>
+                <td data-l="Da correggere entro" class={`num ${daysToFix(item) <= 3 ? 'urgente' : ''}`}>{longDate(item.due)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : <p>Nessuna vulnerabilità corrisponde alla ricerca. <a href="/vulnerabilita/">Mostra tutte</a>.</p>}
+      <Pager page={page} pages={pages} />
+    </div>
+  </section>
+</Base>

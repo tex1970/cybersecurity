@@ -1,0 +1,55 @@
+---
+import Base from '../layouts/Base.astro';
+
+const groups: [string, [string, string, string][]][] = [
+  ['Vulnerabilità e priorità', [
+    ['National Vulnerability Database', 'https://nvd.nist.gov/', 'schede CVE con punteggi CVSS e prodotti coinvolti'],
+    ['EPSS', 'https://www.first.org/epss/', 'probabilità che una CVE venga sfruttata nei prossimi 30 giorni'],
+    ['CWE', 'https://cwe.mitre.org/', 'catalogo delle debolezze software dietro alle CVE'],
+  ]],
+  ['Difesa e rilevamento', [
+    ['MITRE ATT&CK', 'https://attack.mitre.org/', 'tattiche e tecniche osservate negli attacchi reali'],
+    ['MITRE D3FEND', 'https://d3fend.mitre.org/', 'contromisure collegate alle tecniche ATT&CK'],
+    ['Sigma', 'https://sigmahq.io/', 'regole di rilevamento sui log, valide per molti SIEM'],
+    ['YARA', 'https://virustotal.github.io/yara/', 'regole per riconoscere e classificare malware'],
+  ]],
+  ['Analisi di rete e sistemi', [
+    ['Wireshark', 'https://www.wireshark.org/', 'cattura e ispezione del traffico'],
+    ['Zeek', 'https://zeek.org/', 'log strutturati a partire dal traffico di rete'],
+    ['Suricata', 'https://suricata.io/', 'motore di rilevamento e prevenzione delle intrusioni'],
+    ['Volatility 3', 'https://github.com/volatilityfoundation/volatility3', 'analisi forense della memoria'],
+  ]],
+  ['Reverse engineering', [
+    ['Ghidra', 'https://github.com/NationalSecurityAgency/ghidra', 'disassemblatore e decompilatore dell’NSA'],
+    ['CyberChef', 'https://gchq.github.io/CyberChef/', 'codifiche, cifrature e trasformazioni nel browser'],
+    ['x64dbg', 'https://x64dbg.com/', 'debugger per eseguibili Windows'],
+  ]],
+  ['Applicazioni web', [
+    ['OWASP ASVS', 'https://owasp.org/www-project-application-security-verification-standard/', 'requisiti di sicurezza verificabili per le applicazioni'],
+    ['OWASP WSTG', 'https://owasp.org/www-project-web-security-testing-guide/', 'guida ai test di sicurezza web'],
+    ['Web Security Academy', 'https://portswigger.net/web-security', 'laboratori gratuiti sulle vulnerabilità web'],
+  ]],
+  ['Italia ed Europa', [
+    ['CSIRT Italia', 'https://www.acn.gov.it/portale/csirt-italia', 'allerte e bollettini dell’Agenzia per la cybersicurezza nazionale'],
+    ['CERT-AGID', 'https://cert-agid.gov.it/', 'campagne malevole che colpiscono l’Italia, con indicatori'],
+    ['ENISA', 'https://www.enisa.europa.eu/', 'rapporti e linee guida dell’agenzia europea'],
+  ]],
+];
+---
+
+<Base title="Risorse">
+  <header class="testa">
+    <h1>Risorse</h1>
+    <p><span>Strumenti, cataloghi e standard da tenere a portata di mano. Quasi tutti sono gratuiti e molti sono aperti.</span></p>
+  </header>
+  <section class="band">
+    <div class="colonne">
+      {groups.map(([title, links]) => (
+        <div>
+          <h3>{title}</h3>
+          <ul>{links.map(([name, url, what]) => <li><a href={url} rel="noopener external">{name}</a>: {what}</li>)}</ul>
+        </div>
+      ))}
+    </div>
+  </section>
+</Base>

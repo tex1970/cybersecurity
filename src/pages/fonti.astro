@@ -1,0 +1,52 @@
+---
+import { sources } from '../../news/sources.mjs';
+import Base from '../layouts/Base.astro';
+import { getNews, getStatus } from '../lib/data';
+import { dateTime } from '../lib/format';
+
+const status = getStatus();
+const counts = new Map<string, number>();
+for (const item of getNews()) counts.set(item.source, (counts.get(item.source) ?? 0) + 1);
+---
+
+<Base title="Fonti e metodo">
+  <header class="testa">
+    <h1>Fonti e metodo</h1>
+    <p><span>Le news sono scelte da un programma con regole fisse, uguali per tutti. Qui trovi le regole e lo stato di ogni fonte.</span></p>
+  </header>
+  <section class="band">
+    <div class="colonne">
+      <div class="testo">
+        <h2>Che cosa entra</h2>
+        <p>Ogni articolo riceve un punteggio. Lo alzano codice, CVE, tecniche MITRE ATT&amp;CK, indicatori di compromissione, lessico tecnico e lunghezza. Entra chi supera la soglia.</p>
+        <p>I laboratori che pubblicano quasi solo ricerca partono avvantaggiati, perché a volte il loro feed contiene soltanto un estratto. A chi mescola ricerca e prodotti servono invece prove nel testo: le parole tecniche da sole non bastano.</p>
+      </div>
+      <div class="testo">
+        <h2>Che cosa resta fuori</h2>
+        <p>Comunicati, premi, podcast, webinar, offerte di lavoro, riepiloghi settimanali e annunci di prodotto, riconosciuti dal titolo o dalle etichette della fonte.</p>
+        <p>Il filtro sbaglia, in un senso e nell’altro. Tema, tempo di lettura e altri dettagli sono ricavati dal testo in automatico. Gli articoli restano visibili per 180 giorni.</p>
+      </div>
+    </div>
+  </section>
+  <section class="band">
+    <div class="titolo-riga">
+      <h2>{sources.length} fonti</h2>
+      {status.checked && <span class="soft small">Ultima lettura: {dateTime(status.checked)}</span>}
+    </div>
+    <table class="impila">
+      <thead><tr><th>Fonte</th><th>Analisi nel portale</th><th>Stato</th></tr></thead>
+      <tbody>
+        {sources.map((source) => {
+          const s = status.sources[source.id];
+          return (
+            <tr>
+              <td><a href={source.site} rel="noopener external">{source.name}</a></td>
+              <td data-l="Analisi nel portale" class="num">{counts.get(source.id) ?? 0}</td>
+              <td data-l="Stato" class={s && !s.ok ? 'urgente' : ''}>{!s ? 'Mai letta' : s.ok ? 'Letta' : s.lastOk ? `Non risponde, ultima lettura ${dateTime(s.lastOk)}` : 'Non risponde'}</td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  </section>
+</Base>

@@ -1,0 +1,48 @@
+---
+import Base from '../../layouts/Base.astro';
+import { getCourse } from '../../lib/corsi';
+import { percorsi } from '../../percorsi';
+
+const { user } = Astro.locals;
+const rows = await Promise.all(percorsi.map(async (p) => ({ ...p, course: p.corso ? await getCourse(p.corso) : null })));
+---
+
+<Base title="Corsi" description="Corsi di cybersecurity in italiano con video, presentazioni e laboratori, organizzati sui temi delle certificazioni più note.">
+  <header class="testa">
+    <h1>Corsi</h1>
+    <p><span>Lezioni scritte, video, presentazioni e laboratori pratici, organizzati sui temi delle certificazioni più note. {user ? '' : 'Il programma è pubblico, le lezioni richiedono l’accesso.'}</span></p>
+  </header>
+  <section class="band">
+    <div class="percorsi">
+      {rows.map(({ course, ...p }) => (
+        <article class={course ? 'percorso pronto' : 'percorso'}>
+          <div>
+            <h2>{course ? <a href={`/corsi/${course.id}/`}>{p.titolo}</a> : p.titolo}</h2>
+            <p>{p.sommario}</p>
+            {course ? (
+              <Fragment>
+                <p class="soft">Pronto il primo modulo: {course.lessons.length} lezioni.</p>
+                <p><a class="btn" href={`/corsi/${course.id}/`}>{user ? 'Apri il corso' : 'Accedi al corso'}</a></p>
+              </Fragment>
+            ) : <p class="soft">In programma.</p>}
+          </div>
+          <dl>
+            {p.esami.map((exam) => <Fragment><dt>{exam.nome}</dt><dd>{exam.temi}</dd></Fragment>)}
+          </dl>
+        </article>
+      ))}
+    </div>
+    <p class="soft small nota">I corsi non sono materiale ufficiale e non sono approvati da CompTIA, ISACA, SANS o GIAC. I nomi delle certificazioni sono marchi dei rispettivi proprietari.</p>
+  </section>
+</Base>
+<style>
+  .percorso { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: 16px 56px; padding-block: 32px; border-top: 1px solid var(--line); }
+  .percorso:first-child { border-top: 0; padding-top: 0; }
+  .percorso > div { display: grid; gap: 12px; align-content: start; }
+  .percorso h2 a { color: inherit; }
+  dl { margin: 0; font-size: 16px; }
+  dt { font-weight: 700; }
+  dd { margin: 2px 0 14px; color: var(--soft); }
+  .nota { margin-top: 24px; }
+  @media (max-width: 860px) { .percorso { grid-template-columns: minmax(0, 1fr); } }
+</style>

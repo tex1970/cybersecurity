@@ -1,0 +1,64 @@
+---
+import type { CollectionEntry } from 'astro:content';
+
+interface Props {
+  lessonId: string;
+  lab: CollectionEntry<'laboratori'>['data'];
+  done: Set<string>;
+}
+const { lessonId, lab, done } = Astro.props;
+---
+
+<section class="lab" data-lab={lessonId} data-file={lab.file.join(',')} aria-label="Laboratorio">
+  <div class="terminale">
+    <div class="uscita" data-uscita role="log" aria-label="Uscita del terminale" tabindex="0"></div>
+    <form data-comando>
+      <label for="comando">analista@lab:~$</label>
+      <input id="comando" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" disabled placeholder="Caricamento dei file" />
+    </form>
+  </div>
+  <ol class="domande">
+    {lab.domande.map((question) => {
+      const solved = done.has(`${lessonId}#${question.id}`);
+      return (
+        <li data-domanda={question.id}>
+          <form data-risposta>
+            <label for={`d-${question.id}`}>{question.testo}</label>
+            <div class="riga">
+              <input id={`d-${question.id}`} name="risposta" required maxlength="100" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder={question.formato} value={solved ? question.risposte[0] : ''} readonly={solved} />
+              <button class="btn" hidden={solved}>Verifica</button>
+            </div>
+            <p class="esito" data-esito role="status">{solved ? `Giusto. ${question.spiegazione}` : ''}</p>
+          </form>
+          {!solved && <details><summary>Un aiuto</summary><p>{question.aiuto}</p></details>}
+        </li>
+      );
+    })}
+  </ol>
+</section>
+<script src="../scripts/lab.ts"></script>
+<style is:global>
+  .lab { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 28px 40px; align-items: start; }
+  .terminale { background: #15140f; color: #f3f1ea; font-family: var(--mono); font-size: 14px; line-height: 1.5; position: sticky; top: 16px; }
+  .uscita { height: min(56vh, 520px); overflow: auto; padding: 16px 18px 6px; white-space: pre; }
+  .uscita:focus-visible { outline-offset: -3px; outline-color: #ffd21f; }
+  .uscita .prompt { color: #ffd21f; }
+  .uscita .errore { color: #ff9d8f; }
+  .terminale form { display: flex; align-items: center; gap: 10px; padding: 6px 18px 12px; border-top: 1px solid #3a382f; }
+  .terminale label { color: #ffd21f; font: inherit; display: inline; white-space: nowrap; }
+  .terminale input:not([type='checkbox']) { background: transparent; border: 0; color: inherit; font-family: inherit; padding: 8px 0; flex: 1; }
+  .terminale input:focus-visible { outline: 0; box-shadow: 0 2px 0 #ffd21f; }
+  .domande { margin: 0; padding-left: 1.4em; display: grid; gap: 24px; }
+  .domande li::marker { font-weight: 800; }
+  .domande .riga { display: flex; gap: 10px; margin-top: 8px; }
+  .domande .riga input { flex: 1; font-family: var(--mono); }
+  .domande .riga input[readonly] { border-style: dashed; }
+  .domande label { font-size: 17px; }
+  .domande [hidden] { display: none; }
+  .esito { font-size: 16px; }
+  .esito:not(:empty) { margin-top: 10px; }
+  .esito.no { color: var(--rosso); font-weight: 600; }
+  details { font-size: 16px; margin-top: 8px; }
+  summary { cursor: pointer; min-height: 32px; color: var(--link); }
+  @media (max-width: 960px) { .lab { grid-template-columns: minmax(0, 1fr); } .terminale { position: static; } .uscita { height: 340px; } }
+</style>

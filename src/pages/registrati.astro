@@ -1,0 +1,43 @@
+---
+import Base from '../layouts/Base.astro';
+import { createSession, PASSWORD_MAX, PASSWORD_MIN, register } from '../lib/auth/accounts.js';
+import { getDb } from '../lib/auth/db.js';
+import { setSessionCookie } from '../lib/auth/cookie';
+
+let error = '';
+let values = { code: '', email: '', name: '' };
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const text = (key: string) => String(form.get(key) ?? '').slice(0, 300);
+  values = { code: text('code'), email: text('email'), name: text('name') };
+  const result = await register(getDb(), { ...values, password: text('password') });
+  if (result.user) {
+    setSessionCookie(Astro.cookies, createSession(getDb(), result.user.id));
+    return Astro.redirect('/corsi/', 303);
+  }
+  error = result.error ?? '';
+  Astro.response.status = 400;
+}
+---
+
+<Base title="Crea il tuo account">
+  <header class="testa">
+    <h1>Crea il tuo account</h1>
+    <p><span>L’iscrizione è su invito: questa pagina funziona solo dal link che hai ricevuto.</span></p>
+  </header>
+  <section class="band">
+    <div>
+      <form class="modulo" method="post" action="/registrati/">
+        {error && <p class="avviso" role="alert">{error}</p>}
+        <p class="avviso" data-senza-codice hidden>Manca il codice di invito. Apri di nuovo il link completo che hai ricevuto.</p>
+        <input type="hidden" name="code" value={values.code} data-codice />
+        <label>Nome <input name="name" value={values.name} required autocomplete="name" maxlength="80" /></label>
+        <label>Email <input type="email" name="email" value={values.email} required autocomplete="username" maxlength="254" /></label>
+        <label>Password <input type="password" name="password" required autocomplete="new-password" minlength={PASSWORD_MIN} maxlength={PASSWORD_MAX} aria-describedby="regole" /></label>
+        <p id="regole" class="soft small">Almeno {PASSWORD_MIN} caratteri. Una frase di quattro o cinque parole va benissimo.</p>
+        <button class="btn">Crea l’account</button>
+      </form>
+    </div>
+  </section>
+</Base>
+<script src="../scripts/codice.ts"></script>

@@ -1,0 +1,67 @@
+---
+import { categories, sources } from '../../news/sources.mjs';
+import NewsList from '../components/NewsList.astro';
+import Pager from '../components/Pager.astro';
+import Base from '../layouts/Base.astro';
+import { getKev, getNews, getStatus } from '../lib/data';
+import { dateTime } from '../lib/format';
+
+const PER_PAGE = 25;
+const params = Astro.url.searchParams;
+const q = (params.get('q') ?? '').trim().slice(0, 100);
+const category = params.get('categoria') ?? '';
+const source = params.get('fonte') ?? '';
+const onlyExploited = params.has('sfruttate');
+
+const exploited = new Set(getKev().items.map((v) => v.cve));
+const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+const all = getNews();
+const found = all.filter((item) => {
+  if (category && item.category !== category) return false;
+  if (source && item.source !== source) return false;
+  if (onlyExploited && !item.cves.some((cve) => exploited.has(cve))) return false;
+  const text = `${item.title} ${item.excerpt} ${item.cves.join(' ')} ${item.techniques.join(' ')}`.toLowerCase();
+  return words.every((word) => text.includes(word));
+});
+const pages = Math.max(1, Math.ceil(found.length / PER_PAGE));
+const page = Math.min(pages, Math.max(1, Number.parseInt(params.get('pagina') ?? '1', 10) || 1));
+const items = found.slice((page - 1) * PER_PAGE, page * PER_PAGE);
+const active = new Set(all.map((item) => item.source));
+const { checked } = getStatus();
+---
+
+<Base title="News tecniche" description="Analisi tecniche di vulnerabilità, malware e intrusioni dai laboratori di ricerca, aggiornate più volte al giorno.">
+  <header class="testa">
+    <h1>News tecniche</h1>
+    <p><span>Solo analisi: i comunicati, i podcast e i riepiloghi restano fuori. Gli articoli si leggono sul sito di chi li ha scritti, quasi sempre in inglese. <a href="/fonti/">Come vengono scelti</a>.</span></p>
+  </header>
+  <section class="band">
+    <form class="filtri" method="get" action="/news/">
+      <label>Cerca <input type="search" name="q" value={q} maxlength="100" placeholder="CVE, prodotto, tecnica" /></label>
+      <label>Tema
+        <select name="categoria">
+          <option value="">Tutti i temi</option>
+          {Object.entries(categories).map(([id, name]) => <option value={id} selected={id === category}>{name}</option>)}
+        </select>
+      </label>
+      <label>Fonte
+        <select name="fonte">
+          <option value="">Tutte le fonti</option>
+          {sources.filter((s) => active.has(s.id)).map((s) => <option value={s.id} selected={s.id === source}>{s.name}</option>)}
+        </select>
+      </label>
+      <label class="spunta"><input type="checkbox" name="sfruttate" value="1" checked={onlyExploited} /> Con CVE sfruttate</label>
+      <button class="btn">Filtra</button>
+    </form>
+    <div>
+      <div class="titolo-riga">
+        <h2>{found.length === 1 ? '1 analisi' : `${found.length} analisi`}</h2>
+        {checked && <span class="soft small">Fonti lette il {dateTime(checked)}</span>}
+      </div>
+      {items.length > 0
+        ? <NewsList items={items} />
+        : <p>Nessuna analisi corrisponde ai filtri. <a href="/news/">Togli i filtri</a>.</p>}
+      <Pager page={page} pages={pages} />
+    </div>
+  </section>
+</Base>

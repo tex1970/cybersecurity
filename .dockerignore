@@ -1,0 +1,7 @@
+.git
+.github
+.astro
+.dati
+.env
+dist
+node_modules

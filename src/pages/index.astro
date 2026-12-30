@@ -1,0 +1,66 @@
+---
+import { getCollection } from 'astro:content';
+import KevMap from '../components/KevMap.astro';
+import NewsList from '../components/NewsList.astro';
+import Base from '../layouts/Base.astro';
+import { daysToFix, getKev, getNews, getStatus } from '../lib/data';
+import { dateTime, longDate } from '../lib/format';
+
+const news = getNews();
+// In prima pagina una sola analisi per fonte, così un laboratorio prolifico non copre gli altri.
+const seen = new Set<string>();
+const latest = news.filter((item) => !seen.has(item.source) && seen.add(item.source)).slice(0, 7);
+const kev = getKev();
+const urgent = kev.items.filter((item) => daysToFix(item) <= 3).length;
+const articles = (await getCollection('approfondimenti')).sort((a, b) => +b.data.data - +a.data.data).slice(0, 3);
+const { checked } = getStatus();
+---
+
+<Base>
+  <section class="hero">
+    <div>
+      <div>
+        <h1>News tecniche e corsi di cybersecurity</h1>
+        <p>Analisi di laboratori di ricerca, team di risposta agli incidenti e CERT: codice, tecniche e indicatori, non comunicati.</p>
+        <p><a href="/news/">Leggi le news</a> oppure <a href="/corsi/">vai ai corsi</a>.</p>
+      </div>
+      {kev.items.length > 0 && (
+        <figure class="mappa">
+          <figcaption>
+            <strong>{kev.items.length} vulnerabilità sfruttate nell’ultimo anno, {urgent} da correggere in tre giorni</strong>
+            Una tacca per ogni vulnerabilità aggiunta al catalogo KEV di CISA. Nera se la scadenza è di tre giorni o meno, bianca se è più lunga.
+          </figcaption>
+          <KevMap items={kev.items} />
+        </figure>
+      )}
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="titolo-riga">
+      <h2>Ultime analisi</h2>
+      {checked && <span class="soft small">Fonti lette il {dateTime(checked)}</span>}
+    </div>
+    <div>
+      {latest.length ? <NewsList items={latest} /> : <p>Le news arrivano con il primo aggiornamento, di solito entro un minuto dall’avvio.</p>}
+      <p class="pagine"><a class="btn" href="/news/">Tutte le {news.length} analisi</a></p>
+    </div>
+  </section>
+
+  {articles.length > 0 && (
+    <section class="band">
+      <div class="titolo-riga"><h2>Approfondimenti</h2></div>
+      <ul class="elenco">
+        {articles.map((article) => (
+          <li class="voce">
+            <div class="da"><time datetime={article.data.data.toISOString()}>{longDate(article.data.data.toISOString())}</time></div>
+            <div>
+              <h3><a href={`/approfondimenti/${article.id}/`}>{article.data.titolo}</a></h3>
+              <p class="estratto soft">{article.data.sommario}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )}
+</Base>

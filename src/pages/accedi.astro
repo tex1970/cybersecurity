@@ -1,0 +1,49 @@
+---
+import Base from '../layouts/Base.astro';
+import { createSession, endSession, login } from '../lib/auth/accounts.js';
+import { getDb } from '../lib/auth/db.js';
+import { SESSION_COOKIE, safeReturn, setSessionCookie } from '../lib/auth/cookie';
+
+let error = '';
+let email = '';
+let back = safeReturn(Astro.url.searchParams.get('torna'));
+const updated = Astro.url.searchParams.has('aggiornata');
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  email = String(form.get('email') ?? '').slice(0, 254);
+  back = safeReturn(form.get('torna'));
+  const ip = Astro.request.headers.get('x-client-ip') ?? 'locale';
+  const result = await login(getDb(), email, String(form.get('password') ?? ''), ip);
+  if (result.user) {
+    const old = Astro.cookies.get(SESSION_COOKIE)?.value;
+    if (old) endSession(getDb(), old);
+    setSessionCookie(Astro.cookies, createSession(getDb(), result.user.id));
+    return Astro.redirect(back, 303);
+  }
+  error = result.error ?? '';
+  Astro.response.status = 401;
+} else if (Astro.locals.user) {
+  return Astro.redirect(back);
+}
+---
+
+<Base title="Accedi">
+  <header class="testa">
+    <h1>Accedi ai corsi</h1>
+    <p><span>Le news e gli approfondimenti sono aperti a tutti. Per lezioni, video e laboratori serve un account.</span></p>
+  </header>
+  <section class="band">
+    <div>
+      <form class="modulo" method="post" action="/accedi/">
+        {error && <p class="avviso" role="alert">{error}</p>}
+        {updated && !error && <p class="avviso bene" role="status">Password aggiornata. Ora puoi accedere.</p>}
+        <input type="hidden" name="torna" value={back} />
+        <label>Email <input type="email" name="email" value={email} required autocomplete="username" maxlength="254" /></label>
+        <label>Password <input type="password" name="password" required autocomplete="current-password" maxlength="128" /></label>
+        <button class="btn">Accedi</button>
+        <p class="soft small">Non hai un account o hai dimenticato la password? Chiedi un link a chi gestisce il portale.</p>
+      </form>
+    </div>
+  </section>
+</Base>

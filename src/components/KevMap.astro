@@ -1,0 +1,29 @@
+---
+import { daysToFix, type KevItem } from '../lib/data';
+import { monthName } from '../lib/format';
+
+interface Props {
+  items: KevItem[];
+}
+const months = new Map<string, KevItem[]>();
+for (const item of Astro.props.items) {
+  const key = item.added.slice(0, 7);
+  months.set(key, [item, ...(months.get(key) ?? [])]);
+}
+const rows = [...months].sort(([a], [b]) => a.localeCompare(b)).slice(-12);
+const widest = Math.max(1, ...rows.map(([, items]) => items.length));
+---
+
+<ol>
+  {rows.map(([month, items]) => (
+    <li>
+      <span>{monthName(month)}</span>
+      <svg viewBox={`0 0 ${widest * 10} 22`} preserveAspectRatio="none" aria-hidden="true">
+        {items.map((item, i) => (
+          <rect class={daysToFix(item) <= 3 ? 'breve' : 'lunga'} x={i * 10} y="0" width="7.5" height="22" />
+        ))}
+      </svg>
+      <span class="num">{items.length}</span>
+    </li>
+  ))}
+</ol>

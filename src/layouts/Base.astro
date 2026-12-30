@@ -1,0 +1,54 @@
+---
+import '../styles/global.css';
+import { site } from '../site';
+
+interface Props {
+  title?: string;
+  description?: string;
+}
+const { title, description = site.description } = Astro.props;
+const { user } = Astro.locals;
+const path = Astro.url.pathname;
+---
+
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>{title ? `${title} · ${site.name}` : `${site.name}: cybersecurity tecnica`}</title>
+    <meta name="description" content={description} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <slot name="head" />
+  </head>
+  <body>
+    <a class="salta" href="#contenuto">Vai al contenuto</a>
+    <header class="top">
+      <div>
+        <a class="logo" href="/">{site.name}</a>
+        <nav aria-label="Sezioni">
+          {site.nav.map(([label, href]) => (
+            <a href={href} aria-current={path.startsWith(href) ? 'page' : undefined}>{label}</a>
+          ))}
+        </nav>
+        <div class="conto">
+          {user ? (
+            <Fragment>
+              <span>{user.name}</span>
+              <form method="post" action="/esci/"><button>Esci</button></form>
+            </Fragment>
+          ) : (
+            <a href="/accedi/" aria-current={path === '/accedi/' ? 'page' : undefined}>Accedi</a>
+          )}
+        </div>
+      </div>
+    </header>
+    <main id="contenuto"><slot /></main>
+    <footer class="piede">
+      <div>
+        <span>{site.name}. Nessun cookie di tracciamento, nessuna risorsa caricata da terzi.</span>
+        <a href="/fonti/">Fonti e metodo</a>
+      </div>
+    </footer>
+  </body>
+</html>

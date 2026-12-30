@@ -90,6 +90,7 @@ export function parseFeed(xml) {
     if (!title || !url || !date) return [];
     const summaryHtml = nodeHtml(entry.description ?? entry.summary);
     const contentHtml = nodeHtml(entry['content:encoded'] ?? entry.content) || summaryHtml;
-    return [{ title, url, date, summaryHtml, contentHtml }];
+    const tags = list(entry.category).map((c) => (typeof c === 'object' && c['@term']) || htmlToText(nodeHtml(c)));
+    return [{ title, url, date, summaryHtml, contentHtml, tags }];
   });
 }

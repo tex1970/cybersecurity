@@ -1,0 +1,42 @@
+---
+import { categories, sources } from '../../news/sources.mjs';
+import type { NewsItem } from '../lib/data';
+import { getKev } from '../lib/data';
+import { longDate } from '../lib/format';
+
+interface Props {
+  items: NewsItem[];
+}
+const { items } = Astro.props;
+const names = Object.fromEntries(sources.map((s) => [s.id, s.name]));
+const exploited = new Set(getKev().items.map((v) => v.cve));
+---
+
+<ul class="elenco">
+  {items.map((item) => (
+    <li class="voce">
+      <div class="da">
+        <strong>{names[item.source]}</strong>
+        <time datetime={item.published}>{longDate(item.published)}</time>
+      </div>
+      <article>
+        <h3><a href={item.url} rel="noopener external" lang={item.source === 'cert-agid' ? 'it' : 'en'}>{item.title}</a></h3>
+        {item.excerpt && <p class="estratto soft" lang={item.source === 'cert-agid' ? 'it' : 'en'}>{item.excerpt}</p>}
+        <ul class="segni">
+          <li>{(categories as Record<string, string>)[item.category]}</li>
+          {item.minutes && <li>{item.minutes} min di lettura</li>}
+          {item.code && <li>Con codice</li>}
+          {item.iocs && <li>Con indicatori di compromissione</li>}
+          {item.techniques.length > 0 && <li>ATT&amp;CK: <code>{item.techniques.slice(0, 3).join(', ')}</code>{item.techniques.length > 3 && ` e altre ${item.techniques.length - 3}`}</li>}
+          {item.cves.slice(0, 3).map((cve) => (
+            <li>
+              <a href={`https://nvd.nist.gov/vuln/detail/${cve}`} rel="noopener external">{cve}</a>
+              {exploited.has(cve) && <span class="attiva"> sfruttata</span>}
+            </li>
+          ))}
+          {item.cves.length > 3 && <li>e altre {item.cves.length - 3} CVE</li>}
+        </ul>
+      </article>
+    </li>
+  ))}
+</ul>

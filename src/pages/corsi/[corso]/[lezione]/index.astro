@@ -1,0 +1,66 @@
+---
+import { getEntry, render } from 'astro:content';
+import Lab from '../../../../components/Lab.astro';
+import Base from '../../../../layouts/Base.astro';
+import { getDone } from '../../../../lib/auth/accounts.js';
+import { getDb } from '../../../../lib/auth/db.js';
+import { getCourse, hasVideo, isComplete } from '../../../../lib/corsi';
+
+const { corso, lezione } = Astro.params;
+const course = await getCourse(corso!);
+const index = course?.lessons.findIndex((l) => l.id === `${corso}/${lezione}`) ?? -1;
+if (!course || index < 0) return Astro.rewrite('/404/');
+const lesson = course.lessons[index];
+const next = course.lessons[index + 1];
+const { Content } = await render(lesson);
+const deck = await getEntry('presentazioni', lesson.id);
+const lab = lesson.data.laboratorio ? await getEntry('laboratori', lesson.id) : undefined;
+const done = getDone(getDb(), Astro.locals.user!.id);
+const complete = await isComplete(lesson, done);
+---
+
+<Base title={lesson.data.titolo}>
+  <header class="testa">
+    <p class="small"><a href={`/corsi/${corso}/`}>{course.data.titolo}</a>, lezione {index + 1} di {course.lessons.length}</p>
+    <h1>{lesson.data.titolo}</h1>
+    <p><span>{lesson.data.sommario}</span></p>
+  </header>
+  <div class="band">
+    <div class="lezione">
+      {hasVideo(lesson.id) && (
+        <video controls preload="metadata" width="1280" height="720">
+          <source src={`/media/${lesson.id}.mp4`} type="video/mp4" />
+          <track kind="captions" src={`/media/${lesson.id}.vtt`} srclang="it" label="Italiano" default />
+        </video>
+      )}
+      {deck && (
+        <p class="azioni">
+          <a class="btn" href={`/corsi/${lesson.id}/presentazione/`}>Apri la presentazione</a>
+          <span class="soft">{deck.data.slide.length} slide con note per chi presenta</span>
+        </p>
+      )}
+      <article class="testo"><Content /></article>
+      {lab && <Lab lessonId={lesson.id} lab={lab.data} done={done} />}
+      <aside class="temi">
+        <h2>Dove rientra negli esami</h2>
+        <ul>{lesson.data.temi.map((topic) => <li>{topic}</li>)}</ul>
+      </aside>
+      <div class="azioni">
+        {!lab && (complete
+          ? <strong>Lezione completata</strong>
+          : <form method="post" action="/api/completata/"><input type="hidden" name="lezione" value={lesson.id} /><button class="btn">Segna come completata</button></form>)}
+        {next && <a class="btn chiaro" href={`/corsi/${next.id}/`}>Prossima: {next.data.titolo}</a>}
+      </div>
+    </div>
+  </div>
+</Base>
+<style>
+  .testa .small { margin: 0 auto 10px; }
+  .lezione { display: grid; gap: 28px; }
+  video { width: 100%; max-width: 960px; height: auto; background: #15140f; display: block; }
+  .azioni { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; }
+  .azioni form { margin: 0; }
+  .temi { background: var(--panel); padding: 22px 24px; max-width: 70ch; }
+  .temi h2 { font-size: 19px; }
+  .temi ul { margin: 10px 0 0; padding-left: 1.2em; }
+</style>

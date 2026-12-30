@@ -1,0 +1,27 @@
+---
+import { getCollection } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import { longDate } from '../../lib/format';
+
+const articles = (await getCollection('approfondimenti')).sort((a, b) => +b.data.data - +a.data.data);
+---
+
+<Base title="Approfondimenti">
+  <header class="testa">
+    <h1>Approfondimenti</h1>
+    <p><span>Analisi originali in italiano, con i dati e le fonti per verificarle.</span></p>
+  </header>
+  <section class="band">
+    <ul class="elenco">
+      {articles.map((article) => (
+        <li class="voce">
+          <div class="da"><time datetime={article.data.data.toISOString()}>{longDate(article.data.data.toISOString())}</time></div>
+          <div>
+            <h2><a href={`/approfondimenti/${article.id}/`}>{article.data.titolo}</a></h2>
+            <p class="estratto">{article.data.sommario}</p>
+          </div>
+        </li>
+      ))}
+    </ul>
+  </section>
+</Base>

@@ -1,0 +1,59 @@
+---
+import { getEntry } from 'astro:content';
+import Base from '../../../layouts/Base.astro';
+import { getDone } from '../../../lib/auth/accounts.js';
+import { getDb } from '../../../lib/auth/db.js';
+import { getCourse, hasVideo, isComplete } from '../../../lib/corsi';
+
+const course = await getCourse(Astro.params.corso!);
+if (!course) return Astro.rewrite('/404/');
+const done = getDone(getDb(), Astro.locals.user!.id);
+const info = new Map(
+  await Promise.all(
+    course.lessons.map(async (lesson) => {
+      const parts = [
+        lesson.data.laboratorio && 'laboratorio',
+        hasVideo(lesson.id) && 'video',
+        (await getEntry('presentazioni', lesson.id)) && 'presentazione',
+      ].filter(Boolean);
+      return [lesson.id, { parts, complete: await isComplete(lesson, done) }] as const;
+    }),
+  ),
+);
+const completed = [...info.values()].filter((i) => i.complete).length;
+---
+
+<Base title={course.data.titolo}>
+  <header class="testa">
+    <h1>{course.data.titolo}</h1>
+    <p><span>{course.data.sommario}</span></p>
+  </header>
+  <section class="band">
+    <p class="avanzamento"><strong>{completed} di {course.lessons.length} lezioni completate</strong> <progress max={course.lessons.length} value={completed}></progress></p>
+    {course.modules.map((module) => (
+      <div class="modulo-corso">
+        <h2>{module.title}</h2>
+        <ol class="elenco">
+          {module.lessons.map((lesson) => (
+            <li class="voce">
+              <div class="da"><strong>{info.get(lesson.id)!.complete ? 'Completata' : 'Da fare'}</strong> {lesson.data.minuti} minuti</div>
+              <div>
+                <h3><a href={`/corsi/${lesson.id}/`}>{lesson.data.titolo}</a></h3>
+                <p class="estratto soft">{lesson.data.sommario}</p>
+                <ul class="segni">{['testo', ...info.get(lesson.id)!.parts].map((part) => <li>{part}</li>)}</ul>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </div>
+    ))}
+  </section>
+</Base>
+<style>
+  .avanzamento { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; margin-bottom: 36px; }
+  progress { appearance: none; border: 2px solid var(--ink); height: 18px; width: min(320px, 100%); background: transparent; }
+  progress::-webkit-progress-bar { background: transparent; }
+  progress::-webkit-progress-value { background: var(--ink); }
+  progress::-moz-progress-bar { background: var(--ink); }
+  .modulo-corso h2 { margin-bottom: 20px; }
+</style>

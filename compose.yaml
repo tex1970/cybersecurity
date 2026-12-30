@@ -1,0 +1,29 @@
+# Portale + Caddy, che ottiene e rinnova da solo il certificato HTTPS.
+# Prima di avviare: copia .env.example in .env e scrivi il tuo dominio.
+services:
+  portale:
+    build: .
+    restart: unless-stopped
+    environment:
+      INDIRIZZO_PUBBLICO: https://${DOMINIO:?scrivi DOMINIO nel file .env}
+      TRUST_PROXY: '1'
+      NEWS_OGNI_ORE: ${NEWS_OGNI_ORE:-6}
+    volumes:
+      - dati:/dati
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    command: caddy reverse-proxy --from ${DOMINIO} --to portale:4321
+    ports: ['80:80', '443:443', '443:443/udp']
+    volumes:
+      - caddy:/data
+    depends_on: [portale]
+
+volumes:
+  dati:
+  caddy:

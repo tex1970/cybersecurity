@@ -12,7 +12,7 @@ const TERMS = [
   'sandbox escape', 'deseriali[sz]ation', 'ssrf', 'xss', 'csp', 'sql injection', 'command injection', 'path traversal',
   'header injection', 'request smuggling', 'prototype pollution', 'fuzz(?:er|ing|ed)', 'shellcode', 'rop', 'kernel',
   'syscalls?', 'driver', 'firmware', 'hypervisor', 'reverse engineer\\w*', 'decompil\\w+', 'disassembl\\w+', 'debugger',
-  'obfuscat\\w+', 'loader', 'dropper', 'payload', 'backdoor', 'rootkit', 'infostealer', 'stealer', 'c2',
+  'obfuscat\\w+', 'loader', 'dropper', 'payload', 'malware', 'python rat', 'botnet', 'backdoor', 'rootkit', 'infostealer', 'stealer', 'c2',
   'command[- ]and[- ]control', 'persistence', 'lateral movement', 'exfiltrat\\w+', 'credential dumping', 'lsass',
   'kerberos', 'active directory', 'dll side[- ]?loading', 'process injection', 'yara', 'sigma', 'indicators? of compromise',
   'iocs?', 'honeypot', 'telemetry', 'packet', 'tcp', 'dns', 'tls', 'oauth', 'jwt', 'saml', 'iam', 'kubernetes',
@@ -26,18 +26,21 @@ const TERM_PATTERNS = TERMS.map((term) => new RegExp(`(?<![\\w-])${term}(?![\\w-
 const NOT_ANALYSIS = [
   /\b(webinar|podcast|stormcast|livestream|replay|keynote|newsletter)\b/i,
   /\b(press release|award|recogni[sz]ed as|named a leader|leader in the|gartner|forrester|magic quadrant)\b/i,
-  /\b(hiring|internships?|job offers?|we(?:'|’)re growing|years of|anniversary|wrapped|year in review)\b/i,
+  /\b(hiring|internships?|job offers?|we(?:'|’)re growing|(?:ten|\d+) years of \w+$|anniversary|wrapped|year in review)\b/i,
   /\b(threat intelligence report|weekly|week in|sintesi riepilogativa|round-?up|recap)\b/i,
+  /\b(threat landscape|state of (?:ransomware|phishing)|named an? \w+ leader)\b|\bQ[1-4] 20\d\d\b/i,
   /\b(predictions|trends for 20\d\d|buyer'?s guide|customer story|case study with)\b/i,
 ];
+// Rubriche che il feed stesso dichiara con un'etichetta.
+const NOT_ANALYSIS_TAG = /\b(newsletter|podcast|webinar|press release|company news)\b/i;
 const PRODUCT_NEWS = /^(introducing|announcing|meet|now available|what(?:'|’)s new|new in)\b|\b(general availability|generally available)\b/i;
 
 const CATEGORY_PATTERNS = {
-  ai: /\b(LLMs?|AI agents?|agentic|prompt injection|jailbreak\w*|machine learning|language models?|MCP|copilot|AI)\b/g,
+  ai: /\b(intelligenza artificiale|agentic[io]|LLMs?|AI agents?|agentic|prompt injection|jailbreak\w*|machine learning|language models?|MCP|copilot|AI)\b/g,
   crittografia: /\b(cryptograph\w+|cryptanalysis|post-quantum|elliptic curve|signature scheme|RSA|AES|zero-knowledge|TLS certificate|crittografi\w+)\b/gi,
   web: /\b(XSS|CSRF|SSRF|SQL injection|header injection|request smuggling|prototype pollution|web applications?|browser|JavaScript|HTTP|CSP|OAuth|GraphQL|WordPress)\b/gi,
   cloud: /\b(AWS|Azure|GCP|Kubernetes|cloud|IAM|Entra|container|serverless|DDoS|BGP|identity|Microsoft Graph)\b/gi,
-  malware: /\b(malware|loader|stealer|infostealer|trojan|backdoor|botnet|RAT|dropper|rootkit|worm|obfuscat\w+|reverse engineer\w*|phishing|smishing)\b/gi,
+  malware: /\b(malware|loaders?|(?:info)?stealers?|trojans?|backdoors?|botnets?|RATs?|droppers?|rootkits?|bootkits?|worms?|obfuscat\w+|reverse engineer\w*|phishing|smishing)\b/gi,
   incidenti: /\b(ransomware|intrusion|incident response|lateral movement|threat actors?|campaign|espionage|APT\d*|exfiltrat\w+|honeypot|threat hunting|initial access)\b/gi,
   vulnerabilita: /\b(CVE-\d{4}-\d+|vulnerabilit\w+|exploit\w*|use-after-free|overflow|RCE|zero-day|0-day|patch\w*|kernel|fuzz\w+|sandbox|bypass)\b/gi,
 };
@@ -51,6 +54,8 @@ export function extractSignals(title, html) {
   return {
     text: body,
     words: body.split(' ').length,
+    // Una CVE citata di sfuggita non fa un'analisi: conta quante volte se ne parla.
+    cveMentions: count(body, /\bCVE-\d{4}-\d{4,7}\b/gi),
     cves: unique((body.match(/\bCVE-\d{4}-\d{4,7}\b/gi) ?? []).map((id) => id.toUpperCase())),
     // Le tecniche ATT&CK si contano solo se il testo cita MITRE o ATT&CK: "T1200" da solo può essere un modello.
     techniques: /MITRE|ATT&CK/i.test(body) ? unique(body.match(/\bT1\d{3}(?:\.\d{3})?\b/g) ?? []) : [],
@@ -63,17 +68,21 @@ export function extractSignals(title, html) {
   };
 }
 
-export function scoreEntry(source, title, signals) {
-  let score = source.base;
+export function scoreEntry(source, title, signals, tags = []) {
+  // Prove concrete: ciò che un comunicato non contiene.
+  let evidence = 0;
+  if (signals.techniques.length) evidence += 2;
+  if (signals.codeBlocks) evidence += signals.codeBlocks >= 3 ? 2 : 1;
+  if (signals.iocs >= 3) evidence += 2;
+  if (signals.cveMentions >= 3) evidence += 1;
+
+  let score = source.base + evidence;
   if (signals.cves.length) score += 1;
-  if (signals.techniques.length) score += 2;
-  if (signals.codeBlocks >= 3) score += 2;
-  else if (signals.codeBlocks) score += 1;
-  if (signals.iocs >= 3) score += 2;
   score += Math.min(4, Math.floor(signals.terms / 2) + (signals.terms ? 1 : 0));
   if (signals.words > 1500) score += 1;
-  if (PRODUCT_NEWS.test(title)) score -= 5;
-  if (NOT_ANALYSIS.some((pattern) => pattern.test(title))) score -= 12;
+  if (source.base < 2 && !evidence && signals.terms < 10) score = Math.min(score, THRESHOLD - 1);
+  if (PRODUCT_NEWS.test(title) || source.products?.test(title)) score -= 6;
+  if (NOT_ANALYSIS.some((pattern) => pattern.test(title)) || tags.some((tag) => NOT_ANALYSIS_TAG.test(tag))) score -= 12;
   return score;
 }
 

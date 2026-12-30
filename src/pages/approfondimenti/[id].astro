@@ -1,0 +1,19 @@
+---
+import { getEntry, render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import { longDate } from '../../lib/format';
+
+const article = await getEntry('approfondimenti', Astro.params.id!);
+if (!article) return Astro.rewrite('/404/');
+const { Content } = await render(article);
+const date = article.data.data.toISOString();
+---
+
+<Base title={article.data.titolo} description={article.data.sommario}>
+  <header class="testa">
+    <h1>{article.data.titolo}</h1>
+    <p><span>{article.data.sommario}</span></p>
+    <p class="small"><time datetime={date}>{longDate(date)}</time></p>
+  </header>
+  <div class="band"><div><article class="testo"><Content /></article></div></div>
+</Base>

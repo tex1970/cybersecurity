@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -55,6 +55,17 @@ test('il filtro tiene le analisi e scarta il resto', () => {
   assert.ok(score(vendor, 'Introducing Autonomous WAF', '<p>exploit payload dns tls</p>') < THRESHOLD);
 });
 
+test('una fonte mista deve portare prove, non solo parole', () => {
+  const words = '<p>exploit payload malware backdoor kernel dns tls oauth</p>';
+  const score = (html, title = 'Un titolo', tags = []) => scoreEntry(vendor, title, extractSignals(title, html), tags);
+  assert.ok(score(words) < THRESHOLD);
+  assert.ok(score(`${words}<pre>x</pre>`) >= THRESHOLD);
+  assert.ok(score(`${words}<pre>x</pre>`, 'Un titolo', ['Threat Source newsletter']) < THRESHOLD);
+  const own = { ...vendor, products: /\bAcme WAF\b/ };
+  const title = 'How Acme WAF stops it';
+  assert.ok(scoreEntry(own, title, extractSignals(title, `${words}<pre>x</pre>`)) < THRESHOLD);
+});
+
 test('estrae CVE, tecniche ATT&CK e indicatori', () => {
   const s = extractSignals('t', `<p>cve-2026-1111 CVE-2026-1111 MITRE T1059.001 T1190 evil[.]com hxxps://x ${'a'.repeat(64)}</p>`);
   assert.deepEqual(s.cves, ['CVE-2026-1111']);
@@ -84,7 +95,7 @@ test('una fonte che cade non cancella gli articoli già raccolti', async () => {
   const now = Date.parse('2026-12-30T00:00:00Z');
   const sources = [{ ...lab, feed: 'https://uno.test/' }, { ...vendor, feed: 'https://due.test/' }];
   const feed = (n) => rss(`<item><title>Kernel exploit ${n}</title><link>https://example.org/${n}</link>
-    <pubDate>Tue, 22 Dec 2026 12:00:00 GMT</pubDate><description>CVE-2026-1234 heap kernel exploit payload rop shellcode</description></item>`);
+    <pubDate>Tue, 22 Dec 2026 12:00:00 GMT</pubDate><description>CVE-2026-1234 heap kernel exploit payload &lt;pre&gt;x&lt;/pre&gt;</description></item>`);
   const kev = JSON.stringify({ catalogVersion: 'v', count: 1, vulnerabilities: [] });
   const online = async (url) => new Response(url.includes('uno') ? feed(1) : url.includes('due') ? feed(2) : kev);
   const offline = async (url) => {
@@ -99,6 +110,16 @@ test('una fonte che cade non cancella gli articoli già raccolti', async () => {
   assert.ok(status.sources['project-zero'].lastOk);
   assert.equal(status.kev.ok, false);
   await rm(dir, { recursive: true });
+});
+
+test('al primo avvio senza rete restano i dati iniziali', async () => {
+  const [dir, seed] = await Promise.all(['news-', 'seed-'].map((p) => mkdtemp(path.join(tmpdir(), p))));
+  const item = { url: 'https://example.org/', title: 't', source: 'project-zero', published: '2026-12-20T00:00:00Z' };
+  await writeFile(path.join(seed, 'news.json'), JSON.stringify({ items: [item] }));
+  const fetchImpl = async () => { throw new Error('offline'); };
+  const result = await update({ dir, seed, sources: [{ ...lab, feed: 'https://uno.test/' }], fetchImpl, now: Date.parse('2026-12-30'), log: () => {} });
+  assert.equal(result.items, 1);
+  await Promise.all([dir, seed].map((d) => rm(d, { recursive: true })));
 });
 
 test('KEV: solo l’ultimo anno, campi essenziali', () => {

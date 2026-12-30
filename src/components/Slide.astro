@@ -1,0 +1,42 @@
+---
+import type { CollectionEntry } from 'astro:content';
+
+interface Props {
+  slide: CollectionEntry<'presentazioni'>['data']['slide'][number];
+}
+const { slide } = Astro.props;
+---
+
+<div class={`slide ${slide.tipo}`}>
+  <div>
+    <h2>{slide.titolo}</h2>
+    {slide.tipo === 'titolo' && <p>{slide.testo}</p>}
+    {slide.tipo === 'codice' && <pre>{slide.codice.trimEnd()}</pre>}
+    {'punti' in slide && <ul>{slide.punti.map((text, i) => <li data-passo={i + 1}>{text}</li>)}</ul>}
+    {slide.tipo === 'confronto' && (
+      <div class="due">
+        {slide.colonne.map((column, i) => (
+          <div data-passo={i + 1}><h3>{column.titolo}</h3><ul>{column.punti.map((text) => <li>{text}</li>)}</ul></div>
+        ))}
+      </div>
+    )}
+  </div>
+</div>
+<style>
+  .slide { container-type: inline-size; aspect-ratio: 16 / 9; width: 100%; background: #ffd21f; color: #15140f; overflow: hidden; }
+  .slide > div { height: 100%; padding: 6cqw 7cqw; display: flex; flex-direction: column; justify-content: center; gap: 3.6cqw; }
+  h2 { font-size: 5cqw; }
+  .titolo { background: #15140f; color: #ffd21f; }
+  .titolo h2 { font-size: 8cqw; max-width: 12em; }
+  .titolo p { font-size: 3.2cqw; color: #fff; }
+  ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 1.9cqw; font-size: 3.2cqw; line-height: 1.25; }
+  li { padding-left: 3cqw; position: relative; }
+  li::before { content: ''; position: absolute; left: 0; top: 0.32em; width: 1.2cqw; height: 0.62em; background: #15140f; }
+  pre { margin: 0; background: #15140f; color: #fff; padding: 2.4cqw 3cqw; font-size: 2.7cqw; line-height: 1.45; overflow: hidden; }
+  .codice ul { font-size: 2.8cqw; gap: 1.2cqw; }
+  .due { display: grid; grid-template-columns: 1fr 1fr; gap: 3cqw; }
+  .due > div { background: #fff; padding: 3cqw; }
+  .due ul { font-size: 2.6cqw; }
+  h3 { font-size: 3.4cqw; margin-bottom: 2.2cqw; }
+  .slide :global(.nascosto) { visibility: hidden; }
+</style>

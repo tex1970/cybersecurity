@@ -1,0 +1,20 @@
+---
+interface Props {
+  page: number;
+  pages: number;
+}
+const { page, pages } = Astro.props;
+const link = (n: number) => {
+  const params = new URLSearchParams(Astro.url.searchParams);
+  params.set('pagina', String(n));
+  return `${Astro.url.pathname}?${params}`;
+};
+---
+
+{pages > 1 && (
+  <nav class="pagine" aria-label="Pagine">
+    {page > 1 && <a class="btn chiaro" href={link(page - 1)}>Precedenti</a>}
+    <span class="num">Pagina {page} di {pages}</span>
+    {page < pages && <a class="btn chiaro" href={link(page + 1)}>Successive</a>}
+  </nav>
+)}

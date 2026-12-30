@@ -34,28 +34,34 @@ async function download(url, fetchImpl) {
 }
 
 function excerpt(entry) {
-  const text = htmlToText(entry.summaryHtml || entry.contentHtml)
+  const summary = htmlToText(entry.summaryHtml);
+  // Un riassunto di poche parole di solito è una nota redazionale: meglio l'inizio dell'articolo.
+  const text = (summary.length < 100 ? htmlToText(entry.contentHtml).replace(/^\[[^\]]*\]\s*/, '') || summary : summary)
     .replace(/\s*(The post .{0,300} appeared first on .*|Read more\W*|Continue reading.*|\[?(?:…|\.\.\.|&hellip;)\]?)$/i, '')
     .trim();
   if (text.length <= 320) return text;
   return `${text.slice(0, 320).replace(/\s+\S*$/, '').replace(/[\s,;:.–-]+$/, '')}…`;
 }
 
+// Alcuni feed ripetono la data in coda al titolo.
+const cleanTitle = (title) => title.replace(/,?\s*\((?:Mon|Tue|Wed|Thu|Fri|Sat|Sun), \w{3} \d+\w{2}\)$/, '');
+
 export function toItem(source, entry) {
   const signals = extractSignals(entry.title, entry.contentHtml);
-  const score = scoreEntry(source, entry.title, signals);
+  const score = scoreEntry(source, entry.title, signals, entry.tags);
   if (score < THRESHOLD) return null;
   // Alcuni feed pubblicano solo l'estratto: in quel caso il tempo di lettura non si può stimare.
   const hasFullText = entry.contentHtml !== entry.summaryHtml || signals.words > 600;
   return {
     url: entry.url,
-    title: entry.title,
+    title: cleanTitle(entry.title),
     excerpt: excerpt(entry),
     source: source.id,
     category: categorize(source, entry.title, signals.text),
     published: entry.date.toISOString(),
     score,
-    minutes: hasFullText ? Math.max(1, Math.round(signals.words / 220)) : null,
+    // Oltre un'ora non è lettura: sono tabelle di dati.
+    minutes: hasFullText && signals.words < 13_000 ? Math.max(1, Math.round(signals.words / 220)) : null,
     cves: signals.cves.slice(0, 12),
     techniques: signals.techniques.slice(0, 20),
     code: signals.codeBlocks > 0,
@@ -113,11 +119,13 @@ export function trimKev(catalog, now) {
   };
 }
 
-export async function update({ dir, sources = allSources, fetchImpl = fetch, now = Date.now(), log = console.log }) {
+/** seed: cartella con i dati iniziali, usata finché dir è vuota. */
+export async function update({ dir, seed, sources = allSources, fetchImpl = fetch, now = Date.now(), log = console.log }) {
   await mkdir(dir, { recursive: true });
   const file = (name) => path.join(dir, name);
   const checked = new Date(now).toISOString();
-  const previous = await readJson(file('news.json'), { items: [] });
+  const initial = seed ? await readJson(path.join(seed, 'news.json'), { items: [] }) : { items: [] };
+  const previous = await readJson(file('news.json'), initial);
   const status = await readJson(file('status.json'), { sources: {} });
 
   const results = await Promise.all(

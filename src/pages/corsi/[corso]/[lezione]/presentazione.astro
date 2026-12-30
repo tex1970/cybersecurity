@@ -1,0 +1,54 @@
+---
+import { getEntry } from 'astro:content';
+import Slide from '../../../../components/Slide.astro';
+import Base from '../../../../layouts/Base.astro';
+
+const { corso, lezione } = Astro.params;
+const deck = await getEntry('presentazioni', `${corso}/${lezione}`);
+if (!deck) return Astro.rewrite('/404/');
+const total = deck.data.slide.length;
+---
+
+<Base title={`Presentazione: ${deck.data.titolo}`}>
+  <div class="band">
+    <div class="deck" data-deck>
+      <p><a href={`/corsi/${corso}/${lezione}/`}>Torna alla lezione</a></p>
+      <h1 class="visually-hidden">{deck.data.titolo}</h1>
+      <div class="palco" data-palco>
+        {deck.data.slide.map((slide, i) => (
+          <section aria-label={`Slide ${i + 1} di ${total}`} data-slide>
+            <Slide slide={slide} />
+            <p class="note" data-note>{slide.note.join(' ')}</p>
+          </section>
+        ))}
+      </div>
+      <div class="comandi" data-comandi hidden>
+        <button class="btn chiaro" type="button" data-indietro>Indietro</button>
+        <span class="num" data-conto aria-live="polite">1 di {total}</span>
+        <button class="btn" type="button" data-avanti>Avanti</button>
+        <button class="btn chiaro" type="button" data-schermo>Schermo intero</button>
+        <label class="spunta"><input type="checkbox" data-mostra-note /> Note per chi presenta</label>
+        <span class="soft small">Anche con le frecce della tastiera</span>
+      </div>
+    </div>
+  </div>
+</Base>
+<script src="../../../../scripts/presentazione.ts"></script>
+<style is:global>
+  .deck { display: grid; gap: 18px; }
+  .palco { display: grid; gap: 24px; }
+  .palco .note { padding: 16px 20px; background: var(--panel); max-width: none; }
+  .attiva-js .palco section:not(.corrente) { display: none; }
+  .attiva-js:not(.con-note) .note { display: none; }
+  .comandi { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
+  .comandi[hidden] { display: none; }
+  .palco:fullscreen { background: #15140f; align-content: center; justify-items: center; }
+  .palco:fullscreen section { width: min(100vw, 177.78vh); }
+  @media print {
+    @page { size: 297mm 190mm; margin: 8mm; }
+    .top, .piede, .comandi, .deck > p, .salta { display: none !important; }
+    .band { padding: 0 !important; }
+    .attiva-js .palco section { display: block !important; break-after: page; }
+    .slide { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  }
+</style>
