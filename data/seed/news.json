@@ -1,6 +1,34 @@
 {
  "items": [
   {
+   "url": "https://isc.sans.edu/diary/rss/33666",
+   "title": "Another site impersonating a legitimate software company to distribute malware",
+   "excerpt": "Introduction This diary reviews malicious activity on Thursday, 2026-12-31 from a campaign distributing malware through various sites impersonating legitimate software companies. The original writeup is available here. Pivoting in VirusTotal, I discovered malicious zip archives with the same SHA-256 hash from…",
+   "source": "sans-isc",
+   "category": "malware",
+   "published": "2027-01-01T13:20:57.000Z",
+   "score": 6,
+   "minutes": 1,
+   "cves": [],
+   "techniques": [],
+   "code": false,
+   "iocs": true
+  },
+  {
+   "url": "https://unit42.paloaltonetworks.com/etherhiding-blockchain-c2-threat-hunting/",
+   "title": "Smart Contracts, Smarter Malware: Unmasking On-Chain Command-and-Control Campaigns",
+   "excerpt": "Learn how to track, decompile, and map EtherHiding blockchain C2 smart contracts across networks to trace operator wallets and live payloads at scale.",
+   "source": "unit42",
+   "category": "malware",
+   "published": "2026-12-31T15:00:31.000Z",
+   "score": 6,
+   "minutes": null,
+   "cves": [],
+   "techniques": [],
+   "code": false,
+   "iocs": false
+  },
+  {
    "url": "https://cert-agid.gov.it/news/contrasto-comportamentale-agli-attacchi-agentici/",
    "title": "Contrasto comportamentale agli attacchi agentici",
    "excerpt": "Un agente di intelligenza artificiale tenta di accedere a un sistema informatico. Il sistema blocca la richiesta e propone una partita a Tris. L'agente accetta e, in circa due minuti, effettua 17 mosse e disputa cinque partite, senza ottenere alcun dato. Il CSIRT del Dipartimento della Protezione Civile ha scelto di…",
@@ -97,7 +125,7 @@
    "category": "vulnerabilita",
    "published": "2026-12-24T08:00:08.000Z",
    "score": 8,
-   "minutes": 15,
+   "minutes": 14,
    "cves": [
     "CVE-2025-21204"
    ],
